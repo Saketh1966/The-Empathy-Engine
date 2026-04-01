@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Empathy Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0C0C0E;
+      --surface:   #141416;
+      --border:    #222228;
+      --muted:     #3A3A44;
+      --dim:       #8B8B9A;
+      --text:      #E8E8F0;
+      --accent:    #F59E0B;
+      --accent2:   #0891B2;
+      --radius:    12px;
+      --emotion-color: #F59E0B;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Instrument Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Grain overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.6;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 48px 48px 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .logo {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .logo-eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--dim);
+      text-transform: uppercase;
+    }
+
+    .logo-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 28px;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .logo-title em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .status-badge {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      padding: 6px 12px;
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      color: var(--dim);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #22C55E;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Main layout ── */
+    main {
+      padding: 40px 48px 80px;
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* ── Panel base ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+
+    /* ── Input panel ── */
+    .input-panel { animation: fadeUp 0.6s 0.1s ease both; }
+
+    .textarea-wrap { padding: 24px; }
+
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: vertical;
+      font-family: 'DM Serif Display', serif;
+      font-size: 20px;
+      line-height: 1.6;
+      color: var(--text);
+      caret-color: var(--accent);
+    }
+
+    textarea::placeholder {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .char-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: right;
+      padding: 0 24px 12px;
+    }
+
+    .char-count.warn { color: #F59E0B; }
+    .char-count.over { color: #EF4444; }
+
+    /* ── Emotion override ── */
+    .override-section {
+      padding: 0 24px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .override-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--dim);
+      white-space: nowrap;
+    }
+
+    .emotion-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      color: var(--dim);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      background: transparent;
+      white-space: nowrap;
+    }
+
+    .pill:hover { border-color: var(--muted); color: var(--text); }
+    .pill.active {
+      border-color: var(--emotion-color);
+      color: var(--emotion-color);
+      background: color-mix(in srgb, var(--emotion-color) 10%, transparent);
+    }
+
+    /* ── Action bar ── */
+    .action-bar {
+      padding: 20px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: var(--accent);
+      color: #0C0C0E;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 24px;
+      font-family: 'Instrument Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--dim);
+      border-radius: 8px;
+      padding: 14px 18px;
+      font-family: 'Instrument Sans', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-secondary:hover { border-color: var(--muted); color: var(--text); }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #0C0C0E;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Right sidebar ── */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Emotion card ── */
+    .emotion-card {
+      animation: fadeUp 0.6s 0.2s ease both;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .emotion-card-body {
+      padding: 24px;
+    }
+
+    .emotion-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 100px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid currentColor;
+      margin-bottom: 20px;
+      transition: all 0.3s ease;
+    }
+
+    .emotion-name {
+      font-family: 'DM Serif Display', serif;
+      font-size: 38px;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin-bottom: 8px;
+      transition: color 0.3s ease;
+    }
+
+    .confidence-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .confidence-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--dim);
+      white-space: nowrap;
+    }
+
+    .confidence-bar {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      border-radius: 100px;
+      background: var(--emotion-color);
+      width: 0%;
+      transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .confidence-pct {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--dim);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* ── Breakdown list ── */
+    .breakdown {
+      padding: 0 24px 20px;
+    }
+
+    .breakdown-title {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .breakdown-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .breakdown-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--dim);
+      width: 90px;
+      flex-shrink: 0;
+    }
+
+    .breakdown-bar {
+      flex: 1;
+      height: 3px;
+      background: var(--border);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+
+    .breakdown-fill {
+      height: 100%;
+      border-radius: 100px;
+      background: var(--muted);
+      transition: width 0.5s ease;
+    }
+
+    .breakdown-pct {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* ── Voice params card ── */
+    .params-card { animation: fadeUp 0.6s 0.3s ease both; }
+
+    .params-grid {
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .param-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .param-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .param-value {
+      font-family: 'DM Mono', monospace;
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--emotion-color);
+      transition: color 0.3s ease;
+    }
+
+    .param-unit {
+      font-size: 11px;
+      color: var(--dim);
+      margin-left: 2px;
+    }
+
+    /* ── Audio player card ── */
+    .audio-card { animation: fadeUp 0.6s 0.4s ease both; }
+
+    .audio-body { padding: 24px; }
+
+    .waveform {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-bottom: 20px;
+    }
+
+    .wave-bar {
+      flex: 1;
+      background: var(--border);
+      border-radius: 2px;
+      transition: background 0.3s ease, height 0.3s ease;
+      min-height: 3px;
+    }
+
+    .waveform.playing .wave-bar {
+      background: var(--emotion-color);
+      animation: wavePulse 0.8s ease-in-out infinite;
+    }
+
+    .wave-bar:nth-child(odd) { animation-delay: 0.1s !important; }
+    .wave-bar:nth-child(3n) { animation-delay: 0.2s !important; }
+
+    @keyframes wavePulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .play-btn {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: var(--emotion-color);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0C0C0E;
+      flex-shrink: 0;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .play-btn:hover { transform: scale(1.06); }
+    .play-btn:active { transform: scale(0.97); }
+
+    .progress-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .progress-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 100px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--emotion-color);
+      border-radius: 100px;
+      width: 0%;
+      transition: width 0.1s linear, background 0.3s ease;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .download-btn {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--dim);
+      transition: all 0.15s;
+      text-decoration: none;
+    }
+
+    .download-btn:hover { border-color: var(--muted); color: var(--text); }
+
+    /* ── SSML card ── */
+    .ssml-card { animation: fadeUp 0.6s 0.5s ease both; }
+
+    .ssml-body {
+      padding: 20px 24px;
+      position: relative;
+    }
+
+    .ssml-code {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      line-height: 1.7;
+      color: var(--dim);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .ssml-code .tag { color: var(--accent2); }
+    .ssml-code .attr { color: var(--accent); }
+    .ssml-code .val  { color: #A78BFA; }
+
+    .copy-btn {
+      position: absolute;
+      top: 28px; right: 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--dim);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .copy-btn:hover { color: var(--text); border-color: var(--muted); }
+
+    /* ── Empty / loading states ── */
+    .empty-state {
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--muted);
+      font-family: 'DM Serif Display', serif;
+      font-style: italic;
+      font-size: 16px;
+    }
+
+    /* ── Error toast ── */
+    .toast {
+      position: fixed;
+      bottom: 32px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #DC2626;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 1000;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; padding: 24px; }
+      header { padding: 32px 24px 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <span class="logo-eyebrow">AI Challenge 01</span>
+      <h1 class="logo-title">The <em>Empathy</em> Engine</h1>
+    </div>
+    <div class="status-badge">
+      <div class="status-dot"></div>
+      Emotion-Aware TTS
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ── Left: Input ── -->
+    <section>
+      <div class="panel input-panel">
+        <div class="panel-header">
+          <span class="panel-title">Input Text</span>
+          <span id="charCount" class="char-count">0 / 2000</span>
+        </div>
+
+        <div class="textarea-wrap">
+          <textarea
+            id="textInput"
+            placeholder="I can't believe they cancelled the event after all the work we put into it…"
+            maxlength="2000"
+          ></textarea>
+        </div>
+
+        <div class="override-section">
+          <span class="override-label">Override:</span>
+          <div class="emotion-pills" id="emotionPills">
+            <button class="pill active" data-emotion="">auto</button>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn-secondary" onclick="clearAll()">Clear</button>
+          <button class="btn-primary" id="generateBtn" onclick="generate()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            Synthesize Voice
+          </button>
+        </div>
+      </div>
+
+      <!-- SSML output below input on left -->
+      <div class="panel ssml-card" id="ssmlCard" style="margin-top:20px;display:none">
+        <div class="panel-header">
+          <span class="panel-title">SSML Output</span>
+        </div>
+        <div class="ssml-body">
+          <button class="copy-btn" onclick="copySSML()">Copy</button>
+          <pre class="ssml-code" id="ssmlOutput"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Right: Results ── -->
+    <aside class="sidebar">
+
+      <!-- Emotion card -->
+      <div class="panel emotion-card" id="emotionCard">
+        <div class="panel-header">
+          <span class="panel-title">Detected Emotion</span>
+        </div>
+        <div class="emotion-card-body">
+          <div class="empty-state" id="emotionEmpty">
+            Awaiting input…
+          </div>
+          <div id="emotionResult" style="display:none">
+            <div class="emotion-badge" id="emotionBadge">—</div>
+            <div class="emotion-name" id="emotionName">—</div>
+            <div class="confidence-row">
+              <span class="confidence-label">Confidence</span>
+              <div class="confidence-bar">
+                <div class="confidence-fill" id="confidenceFill"></div>
+              </div>
+              <span class="confidence-pct" id="confidencePct">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="breakdown" id="breakdownSection" style="display:none">
+          <div class="breakdown-title">Emotion Breakdown</div>
+          <div id="breakdownList"></div>
+        </div>
+      </div>
+
+      <!-- Voice params -->
+      <div class="panel params-card" id="paramsCard">
+        <div class="panel-header">
+          <span class="panel-title">Vocal Parameters</span>
+        </div>
+        <div id="paramsEmpty" class="empty-state">Run analysis first.</div>
+        <div class="params-grid" id="paramsGrid" style="display:none">
+          <div class="param-item">
+            <span class="param-label">Rate</span>
+            <span class="param-value" id="paramRate">—<span class="param-unit">×</span></span>
+          </div>
+          <div class="param-item">
+            <span class="param-label">Pitch</span>
+            <span class="param-value" id="paramPitch">—<span class="param-unit">st</span></span>
+          </div>
+          <div class="param-item">
+            <span class="param-label">Volume</span>
+            <span class="param-value" id="paramVolume">—<span class="param-unit">%</span></span>
+          </div>
+          <div class="param-item">
+            <span class="param-label">Pause</span>
+            <span class="param-value" id="paramPause">—<span class="param-unit">s</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio player -->
+      <div class="panel audio-card" id="audioCard">
+        <div class="panel-header">
+          <span class="panel-title">Audio Output</span>
+        </div>
+        <div id="audioEmpty" class="empty-state">No audio yet.</div>
+        <div class="audio-body" id="audioBody" style="display:none">
+          <div class="waveform" id="waveform"></div>
+          <div class="player-controls">
+            <button class="play-btn" id="playBtn" onclick="togglePlay()">
+              <svg id="playIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+            </button>
+            <div class="progress-wrap">
+              <div class="progress-bar" onclick="seek(event)">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <div class="time-row">
+                <span id="timeElapsed">0:00</span>
+                <span id="timeDuration">—</span>
+              </div>
+            </div>
+            <a class="download-btn" id="downloadBtn" href="#" download="empathy-output.mp3" title="Download">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <audio id="audioEl" style="display:none"></audio>
+
+  <script>
+    // ── State ──
+    let currentAudioUrl = null;
+    let selectedEmotion = '';
+    const audioEl = document.getElementById('audioEl');
+
+    // ── Fetch emotion profiles and build pills ──
+    async function loadEmotionProfiles() {
+      try {
+        const res = await fetch('/api/emotions');
+        const data = await res.json();
+        const pills = document.getElementById('emotionPills');
+
+        for (const [key, info] of Object.entries(data.emotions)) {
+          const btn = document.createElement('button');
+          btn.className = 'pill';
+          btn.dataset.emotion = key;
+          btn.textContent = info.label;
+          btn.onclick = () => selectEmotion(key, btn);
+          pills.appendChild(btn);
+        }
+      } catch (e) {
+        console.warn('Could not load emotion profiles', e);
+      }
+    }
+
+    function selectEmotion(key, btn) {
+      selectedEmotion = key;
+      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    document.querySelector('.pill[data-emotion=""]').onclick = function() {
+      selectEmotion('', this);
+    };
+
+    // ── Char counter ──
+    document.getElementById('textInput').addEventListener('input', function() {
+      const n = this.value.length;
+      const el = document.getElementById('charCount');
+      el.textContent = `${n} / 2000`;
+      el.className = 'char-count' + (n > 1800 ? ' warn' : '') + (n >= 2000 ? ' over' : '');
+    });
+
+    // ── Main action ──
+    async function generate() {
+      const text = document.getElementById('textInput').value.trim();
+      if (!text) { showToast('Please enter some text.'); return; }
+
+      const btn = document.getElementById('generateBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Analyzing…';
+
+      try {
+        const body = { text };
+        if (selectedEmotion) body.emotion_override = selectedEmotion;
+
+        const res = await fetch('/api/synthesize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unknown error');
+
+        renderResults(data);
+      } catch (e) {
+        showToast('Error: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg> Synthesize Voice`;
+      }
+    }
+
+    // ── Render results ──
+    function renderResults(data) {
+      const color = data.emotion_color || '#F59E0B';
+
+      // Update CSS variable for accent color theming
+      document.documentElement.style.setProperty('--emotion-color', color);
+
+      // ── Emotion card ──
+      document.getElementById('emotionEmpty').style.display = 'none';
+      document.getElementById('emotionResult').style.display = 'block';
+      document.getElementById('breakdownSection').style.display = 'block';
+
+      const badge = document.getElementById('emotionBadge');
+      badge.textContent = data.emotion_label;
+      badge.style.color = color;
+      badge.style.borderColor = color;
+      badge.style.background = hexAlpha(color, 0.1);
+
+      document.getElementById('emotionName').textContent = data.emotion.charAt(0).toUpperCase() + data.emotion.slice(1);
+      document.getElementById('emotionName').style.color = color;
+
+      const pct = Math.round(data.confidence * 100);
+      document.getElementById('confidenceFill').style.width = pct + '%';
+      document.getElementById('confidencePct').textContent = pct + '%';
+
+      // Breakdown bars
+      const list = document.getElementById('breakdownList');
+      list.innerHTML = '';
+      (data.breakdown || []).forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'breakdown-item';
+        const pctVal = Math.round(item.score * 100);
+        row.innerHTML = `
+          <span class="breakdown-label">${item.mapped}</span>
+          <div class="breakdown-bar"><div class="breakdown-fill" style="width:${pctVal}%"></div></div>
+          <span class="breakdown-pct">${pctVal}%</span>
+        `;
+        list.appendChild(row);
+      });
+
+      // ── Voice params ──
+      document.getElementById('paramsEmpty').style.display = 'none';
+      document.getElementById('paramsGrid').style.display = 'grid';
+      const p = data.vocal_params;
+      document.getElementById('paramRate').innerHTML = `${p.rate}<span class="param-unit">×</span>`;
+      const pitchSign = p.pitch_shift >= 0 ? '+' : '';
+      document.getElementById('paramPitch').innerHTML = `${pitchSign}${p.pitch_shift}<span class="param-unit">st</span>`;
+      document.getElementById('paramVolume').innerHTML = `${Math.round(p.volume)}<span class="param-unit">%</span>`;
+      document.getElementById('paramPause').innerHTML = `${p.pause}<span class="param-unit">s</span>`;
+
+      // ── Audio player ──
+      if (data.audio) {
+        setupPlayer(data.audio, color);
+      }
+
+      // ── SSML ──
+      if (data.ssml) {
+        renderSSML(data.ssml);
+      }
+    }
+
+    function setupPlayer(audio, color) {
+      document.getElementById('audioEmpty').style.display = 'none';
+      document.getElementById('audioBody').style.display = 'block';
+
+      currentAudioUrl = audio.url;
+      audioEl.src = audio.url;
+      audioEl.load();
+
+      document.getElementById('downloadBtn').href = audio.url;
+      document.getElementById('timeDuration').textContent = fmtTime(audio.duration_s);
+
+      // Waveform bars
+      const wf = document.getElementById('waveform');
+      wf.innerHTML = '';
+      for (let i = 0; i < 40; i++) {
+        const bar = document.createElement('div');
+        bar.className = 'wave-bar';
+        const h = 8 + Math.random() * 36;
+        bar.style.height = h + 'px';
+        wf.appendChild(bar);
+      }
+
+      // Play button color
+      document.getElementById('playBtn').style.background = color;
+
+      audioEl.ontimeupdate = () => {
+        if (!audioEl.duration) return;
+        const pct = (audioEl.currentTime / audioEl.duration) * 100;
+        document.getElementById('progressFill').style.width = pct + '%';
+        document.getElementById('timeElapsed').textContent = fmtTime(audioEl.currentTime);
+      };
+
+      audioEl.onended = () => {
+        setPlayState(false);
+        document.getElementById('waveform').classList.remove('playing');
+      };
+
+      // Auto-play
+      audioEl.play().then(() => {
+        setPlayState(true);
+        document.getElementById('waveform').classList.add('playing');
+      }).catch(() => {});
+    }
+
+    function togglePlay() {
+      if (!currentAudioUrl) return;
+      if (audioEl.paused) {
+        audioEl.play();
+        setPlayState(true);
+        document.getElementById('waveform').classList.add('playing');
+      } else {
+        audioEl.pause();
+        setPlayState(false);
+        document.getElementById('waveform').classList.remove('playing');
+      }
+    }
+
+    function setPlayState(playing) {
+      document.getElementById('playIcon').innerHTML = playing
+        ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+        : '<polygon points="5 3 19 12 5 21 5 3"/>';
+    }
+
+    function seek(e) {
+      const bar = e.currentTarget;
+      const ratio = e.offsetX / bar.offsetWidth;
+      if (audioEl.duration) audioEl.currentTime = ratio * audioEl.duration;
+    }
+
+    function renderSSML(ssml) {
+      document.getElementById('ssmlCard').style.display = 'block';
+      // Syntax highlight
+      const highlighted = ssml
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/(&lt;\/?[\w:]+)/g, '<span class="tag">$1</span>')
+        .replace(/([\w-]+=)(".*?")/g, '<span class="attr">$1</span><span class="val">$2</span>');
+      document.getElementById('ssmlOutput').innerHTML = highlighted;
+    }
+
+    function copySSML() {
+      const text = document.getElementById('ssmlOutput').innerText;
+      navigator.clipboard.writeText(text).then(() => showToast('SSML copied!', '#22C55E'));
+    }
+
+    function clearAll() {
+      document.getElementById('textInput').value = '';
+      document.getElementById('charCount').textContent = '0 / 2000';
+      document.getElementById('emotionEmpty').style.display = 'block';
+      document.getElementById('emotionResult').style.display = 'none';
+      document.getElementById('breakdownSection').style.display = 'none';
+      document.getElementById('paramsEmpty').style.display = 'block';
+      document.getElementById('paramsGrid').style.display = 'none';
+      document.getElementById('audioEmpty').style.display = 'block';
+      document.getElementById('audioBody').style.display = 'none';
+      document.getElementById('ssmlCard').style.display = 'none';
+      audioEl.pause();
+      setPlayState(false);
+      document.documentElement.style.setProperty('--emotion-color', '#F59E0B');
+    }
+
+    function showToast(msg, bg = '#DC2626') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.background = bg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    function fmtTime(s) {
+      const m = Math.floor(s / 60);
+      const sec = Math.floor(s % 60);
+      return `${m}:${sec.toString().padStart(2, '0')}`;
+    }
+
+    function hexAlpha(hex, alpha) {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    // Keyboard shortcut
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') generate();
+    });
+
+    // Init
+    loadEmotionProfiles();
+  </script>
+</body>
+</html>
