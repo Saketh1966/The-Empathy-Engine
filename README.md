@@ -176,6 +176,3 @@ empathy-engine/
 
 ---
 
-## License
-
-MIT
